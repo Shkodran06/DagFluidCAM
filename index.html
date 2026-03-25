@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>SwissCam Canvas Demo</title>
+<style>
+body { margin:0; font-family:Arial; background:#222; color:white; }
+#menu { position:absolute; top:10px; left:10px; z-index:10; }
+canvas { display:block; margin:auto; background:#333; }
+</style>
+</head>
+<body>
+
+<div id="menu">
+  <input type="file" id="imageLoader"><br><br>
+  <p>Click = aggiungi<br>Drag = sposta<br>Click destro = ruota</p>
+</div>
+
+<canvas id="canvas" width="1000" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+let bgImage = null;
+let cameras = [];
+let selectedCam = null;
+let dragging = false;
+
+// Carica immagine
+document.getElementById('imageLoader').addEventListener('change', e => {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    bgImage = new Image();
+    bgImage.src = ev.target.result;
+  };
+  reader.readAsDataURL(e.target.files[0]);
+});
+
+// Aggiungi telecamera
+canvas.addEventListener('click', e => {
+  if (dragging) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  cameras.push({
+    x, y,
+    radius: 150,
+    angle: 0,
+    fov: Math.PI / 4
+  });
+});
+
+// Mouse down
+canvas.addEventListener('mousedown', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  selectedCam = cameras.find(cam =>
+    Math.hypot(cam.x - mx, cam.y - my) < 15
+  );
+
+  if (selectedCam) dragging = true;
+});
+
+// Drag
+canvas.addEventListener('mousemove', e => {
+  if (!dragging || !selectedCam) return;
+  const rect = canvas.getBoundingClientRect();
+  selectedCam.x = e.clientX - rect.left;
+  selectedCam.y = e.clientY - rect.top;
+});
+
+// Mouse up
+canvas.addEventListener('mouseup', () => {
+  dragging = false;
+});
+
+// Rotazione (click destro)
+canvas.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if (!selectedCam) return;
+
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  selectedCam.angle = Math.atan2(my - selectedCam.y, mx - selectedCam.x);
+});
+
+// Disegno continuo
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // sfondo
+  if (bgImage) {
+    ctx.drawImage(bgImage, 0, 0, canvas.width, canvas.height);
+  }
+
+  cameras.forEach(cam => {
+    // cono
+    ctx.beginPath();
+    ctx.moveTo(cam.x, cam.y);
+    ctx.arc(
+      cam.x,
+      cam.y,
+      cam.radius,
+      cam.angle - cam.fov,
+      cam.angle + cam.fov
+    );
+    ctx.closePath();
+    ctx.fillStyle = "rgba(0,255,0,0.2)";
+    ctx.fill();
+
+    // telecamera
+    ctx.beginPath();
+    ctx.arc(cam.x, cam.y, 8, 0, Math.PI*2);
+    ctx.fillStyle = "red";
+    ctx.fill();
+  });
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+
+</body>
+</html>
